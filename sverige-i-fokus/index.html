@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Medborgarskapsprov Övning</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one centred study column (max 720px); header band, then the active view. */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --ink: #15233f;
+  --muted: #5b6680;
+  --line: #dbe1ec;
+  --blue: #1f4f8f;
+  --blue-soft: #e3ecf8;
+  --hero: #1f4f8f;
+  --gold: #e0a915;
+  --gold-soft: #fbf1d3;
+  --ok: #1f7a4d;
+  --ok-soft: #e1f3e9;
+  --bad: #b3372c;
+  --bad-soft: #f9e4e1;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1526; --surface: #16203a; --ink: #e8edf7; --muted: #9aa6c0; --line: #27324f;
+    --blue: #7fb0f0; --blue-soft: #1c2c4d; --hero: #234a82; --gold: #f0c048; --gold-soft: #3a3118;
+    --ok: #5fcf96; --ok-soft: #14352a; --bad: #f08a7f; --bad-soft: #3e1d1b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1526; --surface: #16203a; --ink: #e8edf7; --muted: #9aa6c0; --line: #27324f;
+  --blue: #7fb0f0; --blue-soft: #1c2c4d; --hero: #234a82; --gold: #f0c048; --gold-soft: #3a3118;
+  --ok: #5fcf96; --ok-soft: #14352a; --bad: #f08a7f; --bad-soft: #3e1d1b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 720px; margin: 0 auto;
+  padding-block: 20px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 500; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Header */
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.flagbar { display: flex; height: 6px; width: 56px; border-radius: 3px; overflow: hidden; }
+.flagbar span:first-child { flex: 1; background: var(--blue); }
+.flagbar span:last-child { width: 14px; background: var(--gold); }
+.homebtn { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 0.875rem; color: var(--muted); }
+.homebtn:hover { color: var(--ink); border-color: var(--muted); }
+
+/* Stats strip */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.stat { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat b { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8rem; color: var(--muted); }
+
+/* Primary actions */
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.action {
+  text-align: left; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.action:hover { border-color: var(--blue); }
+.action.primary { background: var(--hero); border-color: var(--hero); color: #fff; }
+.action.primary .muted { color: rgba(255,255,255,0.8); }
+.action[disabled] { opacity: 0.5; cursor: default; }
+.action h3 { font-weight: 700; }
+.examlen { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.examlen button { border: 1px solid rgba(255,255,255,0.45); background: transparent; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 0.85rem; }
+.examlen button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #15233f; font-weight: 600; }
+
+/* Chapter list */
+.chapters { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.chap { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
+.chap:first-child { border-top: 0; }
+.chap .n { font-family: var(--font-display); font-weight: 700; color: var(--blue); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.chap .mid { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.chap .t { font-weight: 600; line-height: 1.3; }
+.bar { height: 5px; background: var(--blue-soft); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; }
+.chap .btns { display: flex; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 12px; font-size: 0.85rem; white-space: nowrap; }
+.chip:hover { border-color: var(--blue); color: var(--blue); }
+.chip.go { background: var(--blue-soft); border-color: transparent; color: var(--blue); font-weight: 600; }
+
+/* Quiz */
+.qhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--gold); transition: width .25s ease; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.qtext { font-family: var(--font-display); font-size: clamp(1.2rem, 3.6vw, 1.45rem); font-weight: 500; line-height: 1.3; text-wrap: pretty; }
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.opt {
+  display: grid; grid-template-columns: 2rem 1fr; gap: 10px; align-items: start; text-align: left;
+  background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; line-height: 1.4;
+}
+.opt .k { font-family: var(--font-display); font-weight: 700; color: var(--muted); }
+.opt:hover:not([disabled]) { border-color: var(--blue); }
+.opt[disabled] { cursor: default; }
+.opt.sel { border-color: var(--blue); background: var(--blue-soft); }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.opt.right .k { color: var(--ok); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.opt.wrong .k { color: var(--bad); }
+.explain { border-left: 4px solid var(--gold); background: var(--gold-soft); padding: 12px 14px; border-radius: 0 10px 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.explain strong.ok { color: var(--ok); }
+.explain strong.bad { color: var(--bad); }
+.row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.btn { border: 0; border-radius: 10px; padding: 11px 20px; font-weight: 600; background: var(--blue); color: #fff; }
+:root[data-theme="dark"] .btn { color: #0e1526; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #0e1526; } }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.kbd { font-size: 0.8rem; color: var(--muted); margin-right: auto; }
+@media (hover: none) { .kbd { display: none; } }
+
+/* Results */
+.score { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.score b { font-family: var(--font-display); font-size: 3rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.mid { background: var(--gold-soft); color: var(--ink); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.breakdown { display: flex; flex-direction: column; gap: 8px; }
+.bd { display: grid; grid-template-columns: 1fr 3.5rem; gap: 10px; align-items: center; font-size: 0.9rem; }
+.bd > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bd .r { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.review { display: flex; flex-direction: column; gap: 12px; }
+.rv { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.rv .yours { color: var(--bad); }
+.rv .corr { color: var(--ok); font-weight: 600; }
+
+/* Facts */
+.facts { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 10px; }
+.facts li { padding-left: 4px; }
+.facts li::marker { color: var(--gold); }
+
+.note { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+.section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.linkbtn { background: none; border: 0; color: var(--blue); padding: 0; font-weight: 600; font-size: 0.875rem; }
+
+@media (max-width: 520px) {
+  .actions { grid-template-columns: 1fr; }
+  .chap { grid-template-columns: 1.8rem 1fr; }
+  .chap .btns { grid-column: 2; }
+  .stat b { font-size: 1.35rem; }
+}
+@media (prefers-reduced-motion: reduce) { .progress i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="flagbar" aria-hidden="true"><span></span><span></span></div>
+      <h1>Medborgarskapsprov</h1>
+      <p class="muted small">Övningsfrågor från <i>Sverige i fokus</i>, UHR 2026</p>
+    </div>
+    <button class="homebtn" id="homeBtn" type="button" hidden>← Start</button>
+  </header>
+  <main id="app" aria-live="polite"></main>
+</div>
+
+<script src="questions.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CH = window.CHAPTERS, RAW = window.QUESTIONS;
+  var Q = RAW.map(function (r, i) {
+    return { id: i, c: r[0], q: r[1], correct: r[2][0], opts: r[2], e: r[3], p: r[4] };
+  });
+  var LETTERS = ["A", "B", "C", "D"];
+  var KEY = "sif-stats-v1";
+
+  // ---- Storage (per viewer, optional) ----
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "{}"); return s && typeof s === "object" ? s : {}; }
+    catch (e) { return {}; }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(stats)); } catch (e) {} }
+  var stats = load(); // { [id]: { s: seen, r: right, last: 1|0 } }
+  if (!stats.q) stats = { q: {}, examLen: 30 };
+
+  function record(q, ok) {
+    var s = stats.q[q.id] || { s: 0, r: 0, last: 0 };
+    s.s++; if (ok) s.r++; s.last = ok ? 1 : 0;
+    stats.q[q.id] = s; save();
+  }
+  function mistakes() { return Q.filter(function (q) { var s = stats.q[q.id]; return s && s.last === 0; }); }
+  function chapterProgress(n) {
+    var qs = Q.filter(function (q) { return q.c === n; });
+    var mastered = qs.filter(function (q) { var s = stats.q[q.id]; return s && s.last === 1; }).length;
+    return { total: qs.length, mastered: mastered };
+  }
+
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function chTitle(n) { return CH[n - 1].title; }
+
+  var app = document.getElementById("app");
+  var homeBtn = document.getElementById("homeBtn");
+  homeBtn.addEventListener("click", function () { renderHome(); });
+
+  // ---- Home ----
+  function renderHome() {
+    session = null;
+    homeBtn.hidden = true;
+    var seen = 0, right = 0, mastered = 0;
+    Object.keys(stats.q).forEach(function (k) { var s = stats.q[k]; seen += s.s; right += s.r; if (s.last === 1) mastered++; });
+    var acc = seen ? Math.round(100 * right / seen) + " %" : "–";
+    var mis = mistakes().length;
+    var lens = [20, 30, 50];
+    if (lens.indexOf(stats.examLen) < 0) stats.examLen = 30;
+
+    var html = '' +
+      '<div style="display:flex;flex-direction:column;gap:20px">' +
+      '<div class="stats">' +
+        '<div class="stat"><b class="num">' + mastered + '<span style="font-size:1rem;color:var(--muted)">/' + Q.length + '</span></b><span>frågor klarade</span></div>' +
+        '<div class="stat"><b class="num">' + acc + '</b><span>rätt svar totalt</span></div>' +
+        '<div class="stat"><b class="num">' + mis + '</b><span>att repetera</span></div>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<div class="action primary" role="group" aria-label="Övningsprov">' +
+          '<h3>Övningsprov</h3>' +
+          '<p class="muted small">Blandade frågor från alla kapitel. Svaren visas först i slutet.</p>' +
+          '<div class="examlen" role="group" aria-label="Antal frågor">' +
+            lens.map(function (n) { return '<button type="button" data-len="' + n + '" aria-pressed="' + (stats.examLen === n) + '">' + n + ' frågor</button>'; }).join("") +
+          '</div>' +
+          '<div style="margin-top:8px"><button class="btn" type="button" id="startExam" style="background:var(--gold);color:#15233f">Starta provet</button></div>' +
+        '</div>' +
+        '<button class="action" type="button" id="startMistakes"' + (mis ? '' : ' disabled') + '>' +
+          '<h3>Repetera fel</h3>' +
+          '<p class="muted small">' + (mis ? mis + ' frågor som du senast svarade fel på.' : 'Inga fel att repetera ännu. Frågor du svarar fel på hamnar här.') + '</p>' +
+        '</button>' +
+        '<button class="action" type="button" id="startAll">' +
+          '<h3>Öva på allt</h3>' +
+          '<p class="muted small">Alla ' + Q.length + ' frågor i slumpad ordning, med förklaring direkt efter varje svar.</p>' +
+        '</button>' +
+        '<button class="action" type="button" id="startNew">' +
+          '<h3>Nya frågor</h3>' +
+          '<p class="muted small">' + (Q.length - Object.keys(stats.q).length) + ' frågor som du inte har sett ännu.</p>' +
+        '</button>' +
+      '</div>' +
+      '<div class="section-title"><h2>Kapitel</h2><span class="muted small">Öva eller läs snabbfakta</span></div>' +
+      '<div class="chapters">' +
+        CH.map(function (c) {
+          var pr = chapterProgress(c.n);
+          var pct = pr.total ? Math.round(100 * pr.mastered / pr.total) : 0;
+          return '<div class="chap">' +
+            '<span class="n">' + c.n + '</span>' +
+            '<div class="mid"><span class="t">' + esc(c.title) + '</span>' +
+              '<div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+              '<span class="muted small num">' + pr.mastered + ' av ' + pr.total + ' klarade · s. ' + c.pages + '</span></div>' +
+            '<div class="btns"><button class="chip" type="button" data-facts="' + c.n + '">Fakta</button>' +
+            '<button class="chip go" type="button" data-practice="' + c.n + '">Öva</button></div>' +
+          '</div>';
+        }).join("") +
+      '</div>' +
+      '<p class="note">Frågorna är skrivna utifrån utbildningsmaterialet <i>Sverige i fokus</i> (Universitets- och högskolerådet, 2026). De är inte provets riktiga frågor och provets format kan skilja sig. Varje förklaring anger sidan i materialet där du kan läsa mer. Din statistik sparas bara i den här webbläsaren.</p>' +
+      (Object.keys(stats.q).length ? '<div><button class="linkbtn" type="button" id="resetBtn">Nollställ statistik</button></div>' : '') +
+      '</div>';
+    app.innerHTML = html;
+
+    app.querySelectorAll("[data-len]").forEach(function (b) {
+      b.addEventListener("click", function () { stats.examLen = +b.dataset.len; save(); renderHome(); });
+    });
+    document.getElementById("startExam").addEventListener("click", function () {
+      start("exam", shuffle(Q).slice(0, stats.examLen), "Övningsprov");
+    });
+    document.getElementById("startAll").addEventListener("click", function () { start("practice", shuffle(Q), "Alla frågor"); });
+    document.getElementById("startNew").addEventListener("click", function () {
+      var fresh = Q.filter(function (q) { return !stats.q[q.id]; });
+      start("practice", shuffle(fresh.length ? fresh : Q), fresh.length ? "Nya frågor" : "Alla frågor");
+    });
+    var m = document.getElementById("startMistakes");
+    if (mis) m.addEventListener("click", function () { start("practice", shuffle(mistakes()), "Repetera fel"); });
+    app.querySelectorAll("[data-practice]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var n = +b.dataset.practice;
+        start("practice", shuffle(Q.filter(function (q) { return q.c === n; })), "Kapitel " + n + " · " + chTitle(n));
+      });
+    });
+    app.querySelectorAll("[data-facts]").forEach(function (b) {
+      b.addEventListener("click", function () { renderFacts(+b.dataset.facts); });
+    });
+    var rb = document.getElementById("resetBtn");
+    if (rb) rb.addEventListener("click", function () { renderReset(); });
+    window.scrollTo(0, 0);
+  }
+
+  function renderReset() {
+    homeBtn.hidden = false;
+    app.innerHTML = '<div class="card"><h2>Nollställ statistik?</h2>' +
+      '<p class="muted">All sparad statistik och listan med fel att repetera tas bort från den här webbläsaren.</p>' +
+      '<div class="row"><button class="btn ghost" type="button" id="no">Avbryt</button><button class="btn" type="button" id="yes" style="background:var(--bad)">Nollställ</button></div></div>';
+    document.getElementById("no").addEventListener("click", renderHome);
+    document.getElementById("yes").addEventListener("click", function () { stats = { q: {}, examLen: stats.examLen }; save(); renderHome(); });
+  }
+
+  // ---- Facts ----
+  function renderFacts(n) {
+    homeBtn.hidden = false;
+    var c = CH[n - 1];
+    app.innerHTML = '<div class="card">' +
+      '<div><p class="eyebrow">Kapitel ' + n + ' · sidorna ' + c.pages + '</p><h2 style="margin-top:4px">' + esc(c.title) + '</h2></div>' +
+      '<ul class="facts">' + c.facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("") + '</ul>' +
+      '<div class="row">' + (n > 1 ? '<button class="btn ghost" type="button" id="prevF">← Kap. ' + (n - 1) + '</button>' : '') +
+      (n < CH.length ? '<button class="btn ghost" type="button" id="nextF">Kap. ' + (n + 1) + ' →</button>' : '') +
+      '<button class="btn" type="button" id="practiceF">Öva på kapitlet</button></div>' +
+      '</div>';
+    var p = document.getElementById("prevF"), nx = document.getElementById("nextF");
+    if (p) p.addEventListener("click", function () { renderFacts(n - 1); });
+    if (nx) nx.addEventListener("click", function () { renderFacts(n + 1); });
+    document.getElementById("practiceF").addEventListener("click", function () {
+      start("practice", shuffle(Q.filter(function (q) { return q.c === n; })), "Kapitel " + n + " · " + c.title);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  // ---- Quiz session ----
+  var session = null;
+  function start(mode, qs, label) {
+    if (!qs.length) return;
+    session = {
+      mode: mode, label: label, i: 0,
+      items: qs.map(function (q) { return { q: q, order: shuffle(q.opts), pick: null }; })
+    };
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    homeBtn.hidden = false;
+    var s = session, it = s.items[s.i], q = it.q, total = s.items.length;
+    var answered = it.pick !== null;
+    var exam = s.mode === "exam";
+    var reveal = answered && !exam;
+    var html = '<div style="display:flex;flex-direction:column;gap:14px">' +
+      '<div class="qhead"><span class="eyebrow">' + esc(s.label) + '</span><span class="muted small num">Fråga ' + (s.i + 1) + ' av ' + total + '</span></div>' +
+      '<div class="progress" aria-hidden="true"><i style="width:' + (100 * (s.i + (answered ? 1 : 0)) / total) + '%"></i></div>' +
+      '<div class="card">' +
+        '<p class="eyebrow">Kapitel ' + q.c + ' · ' + esc(chTitle(q.c)) + '</p>' +
+        '<p class="qtext">' + esc(q.q) + '</p>' +
+        '<div class="opts" role="group" aria-label="Svarsalternativ">' +
+          it.order.map(function (o, k) {
+            var cls = "opt";
+            if (reveal) { if (o === q.correct) cls += " right"; else if (o === it.pick) cls += " wrong"; }
+            else if (o === it.pick) cls += " sel";
+            return '<button type="button" class="' + cls + '" data-k="' + k + '"' + (reveal ? " disabled" : "") + '><span class="k">' + LETTERS[k] + '</span><span>' + esc(o) + '</span></button>';
+          }).join("") +
+        '</div>';
+    if (reveal) {
+      var ok = it.pick === q.correct;
+      html += '<div class="explain">' +
+        (ok ? '<strong class="ok">Rätt!</strong>' : '<strong class="bad">Fel. Rätt svar: ' + esc(q.correct) + '</strong>') +
+        '<span>' + esc(q.e) + '</span>' +
+        '<span class="muted small">Läs mer: sidan ' + q.p + ' i Sverige i fokus</span></div>';
+    }
+    html += '<div class="row">' +
+      '<span class="kbd">Tangenter: 1–4 välj, Enter nästa</span>' +
+      (exam && s.i > 0 ? '<button class="btn ghost" type="button" id="prev">Föregående</button>' : '') +
+      '<button class="btn" type="button" id="next"' + (answered ? '' : ' disabled') + '>' + (s.i + 1 < total ? 'Nästa' : (exam ? 'Lämna in' : 'Se resultat')) + '</button>' +
+      '</div></div></div>';
+    app.innerHTML = html;
+
+    app.querySelectorAll(".opt").forEach(function (b) {
+      b.addEventListener("click", function () { choose(+b.dataset.k); });
+    });
+    document.getElementById("next").addEventListener("click", next);
+    var pv = document.getElementById("prev");
+    if (pv) pv.addEventListener("click", function () { s.i--; renderQuestion(); });
+  }
+
+  function choose(k) {
+    var s = session, it = s.items[s.i];
+    if (s.mode !== "exam" && it.pick !== null) return;
+    it.pick = it.order[k];
+    if (s.mode !== "exam") record(it.q, it.pick === it.q.correct);
+    renderQuestion();
+    var n = document.getElementById("next"); if (n) n.focus({ preventScroll: true });
+  }
+
+  function next() {
+    var s = session;
+    if (s.items[s.i].pick === null) return;
+    if (s.i + 1 < s.items.length) { s.i++; renderQuestion(); window.scrollTo(0, 0); }
+    else finish();
+  }
+
+  function finish() {
+    var s = session;
+    if (s.mode === "exam") s.items.forEach(function (it) { record(it.q, it.pick === it.q.correct); });
+    renderResults();
+  }
+
+  function renderResults() {
+    var s = session, total = s.items.length;
+    var right = s.items.filter(function (it) { return it.pick === it.q.correct; }).length;
+    var pct = Math.round(100 * right / total);
+    var tone = pct >= 80 ? "ok" : pct >= 60 ? "mid" : "bad";
+    var verdict = pct >= 80 ? "Mycket bra" : pct >= 60 ? "På god väg" : "Fortsätt öva";
+    var byCh = {};
+    s.items.forEach(function (it) { var c = it.q.c; byCh[c] = byCh[c] || { r: 0, t: 0 }; byCh[c].t++; if (it.pick === it.q.correct) byCh[c].r++; });
+    var wrong = s.items.filter(function (it) { return it.pick !== it.q.correct; });
+    var html = '<div style="display:flex;flex-direction:column;gap:16px">' +
+      '<div class="card">' +
+        '<p class="eyebrow">' + esc(s.label) + ' · resultat</p>' +
+        '<div class="score"><b>' + right + '/' + total + '</b><span class="pill ' + tone + '">' + pct + ' % · ' + verdict + '</span></div>' +
+        (Object.keys(byCh).length > 1 ? '<div class="breakdown">' + Object.keys(byCh).sort(function (a, b) { return a - b; }).map(function (c) {
+          var v = byCh[c];
+          return '<div class="bd"><div><span>' + c + '. ' + esc(chTitle(+c)) + '</span><div class="bar"><i style="width:' + (100 * v.r / v.t) + '%"></i></div></div><span class="r">' + v.r + '/' + v.t + '</span></div>';
+        }).join("") + '</div>' : '') +
+        '<div class="row">' +
+          (wrong.length ? '<button class="btn ghost" type="button" id="redoWrong">Öva på felen (' + wrong.length + ')</button>' : '') +
+          '<button class="btn" type="button" id="toHome">Till start</button>' +
+        '</div>' +
+      '</div>';
+    if (wrong.length) {
+      html += '<h2>Frågor att repetera</h2><div class="review">' + wrong.map(function (it) {
+        return '<div class="rv"><span class="eyebrow">Kapitel ' + it.q.c + ' · s. ' + it.q.p + '</span>' +
+          '<strong>' + esc(it.q.q) + '</strong>' +
+          '<span class="yours small">Ditt svar: ' + esc(it.pick) + '</span>' +
+          '<span class="corr small">Rätt svar: ' + esc(it.q.correct) + '</span>' +
+          '<span class="muted small">' + esc(it.q.e) + '</span></div>';
+      }).join("") + '</div>';
+    }
+    html += '</div>';
+    app.innerHTML = html;
+    document.getElementById("toHome").addEventListener("click", renderHome);
+    var rw = document.getElementById("redoWrong");
+    if (rw) rw.addEventListener("click", function () { start("practice", shuffle(wrong.map(function (it) { return it.q; })), "Repetera fel"); });
+    session = null;
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (!session || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= "1" && e.key <= "4") {
+      var k = +e.key - 1;
+      if (k < session.items[session.i].order.length) { e.preventDefault(); choose(k); }
+    } else if (e.key === "Enter" && document.activeElement && !document.activeElement.classList.contains("btn")) {
+      e.preventDefault(); next();
+    }
+  });
+
+  renderHome();
+})();
+</script>
+</body>
+</html>
