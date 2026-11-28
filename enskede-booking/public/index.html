@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enskede Court Booking</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Enskede Rackethall</h1>
+    <span id="who" class="muted"></span>
+    <button id="logout" class="link hidden">Log out</button>
+  </header>
+
+  <main>
+    <section id="login-view" class="card hidden">
+      <h2>Log in</h2>
+      <p class="muted">Use the same e-mail and password as in the Go Active! app.</p>
+      <form id="login-form">
+        <label>E-mail <input name="username" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="check"><input name="remember" type="checkbox"> Stay logged in for auto-booking (kept in memory only)</label>
+        <details>
+          <summary>Booking host</summary>
+          <label>BRP host <input name="host" placeholder="found automatically, e.g. xxxx.brpsystems.com"></label>
+          <button type="button" id="discover">Find host from website</button>
+          <pre id="discover-out" class="small"></pre>
+        </details>
+        <button type="submit" class="primary">Log in</button>
+      </form>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div class="card row">
+        <label>Facility <select id="bu"></select></label>
+        <label>Date <input id="date" type="date"></label>
+      </div>
+
+      <nav class="tabs">
+        <button data-tab="courts" class="active">Courts</button>
+        <button data-tab="classes">Classes</button>
+        <button data-tab="bookings">My bookings</button>
+        <button data-tab="auto">Auto-book</button>
+        <button data-tab="advanced">Advanced</button>
+      </nav>
+
+      <section id="tab-courts" class="tab card">
+        <div class="row">
+          <label>Sport / service <select id="service"></select></label>
+          <label class="check"><input id="only-free" type="checkbox" checked> Free only</label>
+          <button id="load-slots">Show times</button>
+        </div>
+        <div id="slots" class="grid"></div>
+      </section>
+
+      <section id="tab-classes" class="tab card hidden">
+        <button id="load-classes">Show classes</button>
+        <div id="classes" class="list"></div>
+      </section>
+
+      <section id="tab-bookings" class="tab card hidden">
+        <button id="load-bookings">Refresh</button>
+        <div id="bookings" class="list"></div>
+      </section>
+
+      <section id="tab-auto" class="tab card hidden">
+        <p class="muted">Rules are checked every minute while this app is running. When a matching time is free
+          (e.g. as soon as the booking window opens), it is booked for you.</p>
+        <form id="rule-form" class="row wrap">
+          <label>Name <input name="name" placeholder="Tuesday badminton" required></label>
+          <label>Type <select name="type"><option value="court">Court</option><option value="class">Class</option></select></label>
+          <label>Day <select name="weekday">
+            <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option>
+            <option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="7">Sunday</option>
+          </select></label>
+          <label>Start <input name="time" type="time" value="19:00" required></label>
+          <label>Name contains <input name="match" placeholder="badminton"></label>
+          <label>Preferred courts <input name="courts" placeholder="Bana 3, Bana 4"></label>
+          <label>Days ahead <input name="daysAhead" type="number" min="0" max="60" value="14"></label>
+          <button type="submit">Add rule</button>
+        </form>
+        <label class="check"><input id="dry-run" type="checkbox"> Dry run (log what would be booked, don't book)</label>
+        <div id="rules" class="list"></div>
+        <button id="run-now">Run now</button>
+        <h3>Activity</h3>
+        <div id="history" class="list small"></div>
+      </section>
+
+      <section id="tab-advanced" class="tab card hidden">
+        <p class="muted">BRP set-ups differ for court booking. Probe shows which endpoints this facility answers;
+          the console lets you call any API path (relative to <code>/brponline/api/ver3</code>).</p>
+        <button id="probe">Probe endpoints</button>
+        <div id="probe-out" class="list small"></div>
+        <h3>API console</h3>
+        <div class="row">
+          <select id="raw-method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+          <input id="raw-path" placeholder="/businessunits" class="grow">
+          <button id="raw-send">Send</button>
+        </div>
+        <textarea id="raw-body" placeholder='JSON body (optional)'></textarea>
+        <pre id="raw-out" class="small"></pre>
+        <h3>Endpoint overrides</h3>
+        <textarea id="endpoints" placeholder='{"courtSlots": "GET /businessunits/{businessUnit}/..."}'></textarea>
+        <label>Customer id (if not detected) <input id="customer-id"></label>
+        <button id="save-advanced">Save</button>
+      </section>
+    </section>
+
+    <div id="toast" class="toast hidden"></div>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

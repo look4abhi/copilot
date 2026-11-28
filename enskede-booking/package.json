@@ -1,0 +1,13 @@
+{
+  "name": "enskede-booking",
+  "version": "1.0.0",
+  "description": "Log in to Enskede Rackethall (BRP / Go Active!) and book courts and classes, manually or automatically.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}
