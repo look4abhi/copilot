@@ -7,7 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrpClient, BrpError } from './src/brp.js';
+import { BrpClient, BrpError, ENSKEDE } from './src/brp.js';
 import { discoverHost, DEFAULT_SITE } from './src/discover.js';
 import { AutoBooker } from './src/autobook.js';
 
@@ -17,10 +17,9 @@ const PORT = Number(process.env.PORT || 5173);
 
 const DEFAULT_CONFIG = {
   site: DEFAULT_SITE,
-  host: '',            // BRP host, e.g. "xxxx.brpsystems.com". Found automatically if empty.
-  businessUnit: null,  // facility id within BRP. Picked in the app.
-  customerId: null,    // only needed if it can't be detected at login
-  endpoints: {},       // overrides for the API paths, see src/brp.js
+  host: ENSKEDE.host,               // BRP API host
+  webBase: ENSKEDE.webBase,         // Go Active web booking (payment return page)
+  businessUnit: ENSKEDE.businessUnit, // Enskede Rackethall's facility id in BRP
   autobook: [],
   autobookIntervalSec: 60,
   dryRun: false,
@@ -48,12 +47,15 @@ function saveConfig(patch) {
 let config = loadConfig();
 let client = null;
 
-const newClient = (host) => new BrpClient({ host, endpoints: config.endpoints });
+const newClient = (host) => new BrpClient({ host, webBase: config.webBase });
 
 const autobooker = new AutoBooker({
   getClient: () => client,
   getConfig: () => config,
-  stateFile: path.join(DIR, 'data', 'autobook-state.json'),
+  stateFile: path.join(process.env.DATA_DIR || path.join(DIR, 'data'), 'autobook-state.json'),
+  onBooked: ({ order }) => {
+    if (order?.url) console.log(`[autobook] ${order.status === 'payment-required' ? `Pay ${order.leftToPay} kr` : 'Confirm'} here: ${order.url}`);
+  },
 });
 
 // ---------- HTTP plumbing ----------
@@ -93,6 +95,7 @@ const routes = {
     username: client?.username ?? null,
     customerId: client?.customerId ?? null,
     host: client?.origin ?? (config.host || null),
+    webBase: config.webBase,
     businessUnit: config.businessUnit,
     autobook: { rules: config.autobook, dryRun: config.dryRun, intervalSec: config.autobookIntervalSec, history: autobooker.history, done: autobooker.done },
   }),
@@ -100,7 +103,7 @@ const routes = {
   'POST /api/discover': async (req) => {
     const { site } = await readBody(req);
     const r = await discoverHost(site || config.site);
-    if (r.hosts.length && !config.host) saveConfig({ host: r.hosts[0] });
+    if (r.hosts.length && r.hosts[0] !== config.host) saveConfig({ host: r.hosts[0], ...(r.webBase ? { webBase: r.webBase } : {}) });
     return r;
   },
 
@@ -115,7 +118,6 @@ const routes = {
     }
     const c = newClient(h);
     const who = await c.login(username, password, { remember: !!remember });
-    if (config.customerId && c.customerId === null) c.customerId = config.customerId;
     client = c;
     if (h !== config.host) saveConfig({ host: h });
     return { ...who, customerId: c.customerId, host: c.origin };
@@ -127,15 +129,13 @@ const routes = {
     return { ok: true };
   },
 
-  'GET /api/businessunits': () => requireLogin().businessUnits(),
+  'GET /api/businessunits': () => newClient(config.host).businessUnits(),
 
   'POST /api/settings': async (req) => {
     const body = await readBody(req);
-    const allowed = ['businessUnit', 'customerId', 'host', 'site', 'dryRun', 'autobook', 'autobookIntervalSec', 'endpoints'];
+    const allowed = ['businessUnit', 'host', 'webBase', 'site', 'dryRun', 'autobook', 'autobookIntervalSec'];
     const patch = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
     saveConfig(patch);
-    if (client && patch.customerId) client.customerId = patch.customerId;
-    if (client && patch.endpoints) client.ep = { ...client.ep, ...config.endpoints };
     if (patch.autobookIntervalSec) autobooker.start(config.autobookIntervalSec);
     return { ok: true, config: { ...config } };
   },
@@ -143,21 +143,22 @@ const routes = {
   'GET /api/classes': (req, url) => requireLogin().classes(bu(url), url.searchParams.get('date')),
   'POST /api/classes/book': async (req) => requireLogin().bookClass((await readBody(req)).id),
 
-  'GET /api/courts/services': (req, url) => requireLogin().courtServices(bu(url)),
+  // Listing courts and free times works without logging in.
+  'GET /api/courts/services': (req, url) => (client || newClient(config.host)).courtServices(bu(url)),
   'GET /api/courts/slots': (req, url) =>
-    requireLogin().courtSlots(bu(url), url.searchParams.get('service'), url.searchParams.get('date'), url.searchParams.get('serviceName') || ''),
+    (client || newClient(config.host)).courtSlots(bu(url), url.searchParams.get('service'), url.searchParams.get('date'), url.searchParams.get('serviceName') || ''),
   'POST /api/courts/book': async (req, url) => requireLogin().bookCourt((await readBody(req)).slot, bu(url)),
+  'POST /api/orders/cancel': async (req) => requireLogin().cancelOrder((await readBody(req)).orderId),
 
   'GET /api/bookings': () => requireLogin().bookings(),
   'POST /api/bookings/cancel': async (req) => {
-    const { kind, id } = await readBody(req);
-    return requireLogin().cancel(kind, id);
+    const { kind, id, bookingType } = await readBody(req);
+    return requireLogin().cancel(kind, id, { bookingType });
   },
 
-  'GET /api/probe': (req, url) => requireLogin().probe(bu(url)),
   'POST /api/raw': async (req) => {
     const { method = 'GET', path: p, body } = await readBody(req);
-    return requireLogin().raw(method, p, body);
+    return (client || newClient(config.host)).raw(method, p, body);
   },
 
   'POST /api/autobook/run': () => autobooker.runOnce(),
@@ -198,7 +199,6 @@ async function autoLogin() {
     if (!h) throw new Error('no BRP host found; set BRP_HOST');
     const c = newClient(h);
     await c.login(u, p, { remember: true });
-    if (config.customerId && c.customerId === null) c.customerId = config.customerId;
     client = c;
     console.log(`Logged in as ${c.username} (customer ${c.customerId ?? 'unknown'}) on ${c.origin}`);
   } catch (e) {

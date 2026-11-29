@@ -62,7 +62,7 @@ $('#discover').addEventListener('click', async () => {
   $('#discover-out').textContent = 'Looking…';
   try {
     const r = await api('POST', '/api/discover', {});
-    $('#discover-out').textContent = r.hosts.length ? `Found: ${r.hosts.join(', ')}` : `Not found.\n${JSON.stringify(r.checked, null, 1)}`;
+    $('#discover-out').textContent = r.hosts.length ? `Found: ${r.hosts.join(', ')}${r.webBase ? ` (web: ${r.webBase})` : ''}` : `Not found.\n${JSON.stringify(r.checked, null, 1)}`;
     if (r.hosts[0]) $('#login-form [name=host]').value = r.hosts[0];
   } catch (e) { $('#discover-out').textContent = e.message; }
 });
@@ -99,10 +99,12 @@ const qs = (extra = {}) => new URLSearchParams({ businessUnit: $('#bu').value, d
 async function loadServices() {
   try {
     const services = await api('GET', `/api/courts/services?${qs()}`);
-    $('#service').innerHTML = services.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    $('#service').innerHTML = services.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.price !== null ? ` – ${s.price} kr` : ''}</option>`).join('');
+    const want = localStorage.getItem('service');
+    if (want && services.some((s) => String(s.id) === want)) $('#service').value = want;
   } catch (e) {
     $('#service').innerHTML = '';
-    $('#slots').innerHTML = `<p class="muted">Couldn't list court services (${esc(e.message)}). Try "Probe endpoints" under Advanced.</p>`;
+    $('#slots').innerHTML = `<p class="muted">Couldn't list court services (${esc(e.message)}).</p>`;
   }
 }
 
@@ -110,6 +112,7 @@ let lastSlots = [];
 async function loadSlots() {
   const sel = $('#service');
   if (!sel.value) return toast('No court service selected', true);
+  try { localStorage.setItem('service', sel.value); } catch { /* ignore */ }
   $('#slots').innerHTML = '<p class="muted">Loading…</p>';
   try {
     lastSlots = await api('GET', `/api/courts/slots?${qs({ service: sel.value, serviceName: sel.selectedOptions[0]?.text || '' })}`);
@@ -135,10 +138,28 @@ $('#slots').addEventListener('click', async (ev) => {
   const s = lastSlots[i];
   if (!confirm(`Book ${s.name} ${fmtDate(s.start)} ${fmtTime(s.start)}–${fmtTime(s.end)}?`)) return;
   try {
-    await api('POST', `/api/courts/book?${qs()}`, { slot: s });
-    toast('Booked!');
+    const order = await api('POST', `/api/courts/book?${qs()}`, { slot: s });
+    showPending(order);
     loadSlots();
   } catch (e) { fail(e); }
+});
+
+function showPending(order) {
+  const box = $('#pending');
+  const what = `${esc(order.court)} ${fmtDate(order.start)} ${fmtTime(order.start)}`;
+  box.innerHTML = `
+    <div class="grow"><strong>${what} is reserved.</strong><br>
+      <span class="muted">${order.status === 'payment-required' ? `Pay ${order.leftToPay} kr to confirm the booking.` : 'Open the link to confirm the booking.'}</span></div>
+    ${order.url ? `<a class="button" href="${esc(order.url)}" target="_blank" rel="noopener">${order.status === 'payment-required' ? 'Pay now' : 'Confirm'}</a>` : ''}
+    <button data-release="${esc(order.orderId)}">Release</button>`;
+  box.classList.remove('hidden');
+  if (order.url) window.open(order.url, '_blank', 'noopener');
+}
+
+$('#pending').addEventListener('click', async (ev) => {
+  const id = ev.target.dataset.release;
+  if (!id) return;
+  try { await api('POST', '/api/orders/cancel', { orderId: id }); $('#pending').classList.add('hidden'); toast('Released'); loadSlots(); } catch (e) { fail(e); }
 });
 $('#load-slots').addEventListener('click', loadSlots);
 $('#only-free').addEventListener('change', renderSlots);
@@ -185,7 +206,7 @@ $('#bookings').addEventListener('click', async (ev) => {
   if (i === undefined) return;
   const b = lastBookings[i];
   if (!confirm(`Cancel ${b.name} ${fmtDate(b.start)} ${fmtTime(b.start)}? Late cancellations may be charged.`)) return;
-  try { await api('POST', '/api/bookings/cancel', { kind: b.kind, id: b.id }); toast('Cancelled'); loadBookings(); } catch (e) { fail(e); }
+  try { await api('POST', '/api/bookings/cancel', { kind: b.kind, id: b.id, bookingType: b.bookingType }); toast('Cancelled'); loadBookings(); } catch (e) { fail(e); }
 });
 
 // ---------- Auto-book ----------
@@ -199,7 +220,7 @@ function renderRules() {
         <div class="meta">${r.type} · ${DAYS[r.weekday] || 'any day'} ${esc(r.time)}${r.match ? ` · “${esc(r.match)}”` : ''}${r.courts?.length ? ` · prefer ${esc(r.courts.join(', '))}` : ''} · ${r.daysAhead ?? 14} days ahead${r.enabled === false ? ' · paused' : ''}</div></div>
       <span><button data-toggle="${i}">${r.enabled === false ? 'Resume' : 'Pause'}</button> <button data-del="${i}">Delete</button></span>
     </div>`).join('') : '<p class="muted">No rules yet.</p>';
-  $('#history').innerHTML = history.map((h) => `<div>${esc(new Date(h.at).toLocaleString('sv-SE'))} – <strong>${esc(h.rule)}</strong> ${esc(h.date || '')}: ${esc(h.message)}</div>`).join('') || '<p class="muted">Nothing yet.</p>';
+  $('#history').innerHTML = history.map((h) => `<div>${esc(new Date(h.at).toLocaleString('sv-SE'))} – <strong>${esc(h.rule)}</strong> ${esc(h.date || '')}: ${esc(h.message)}${h.url ? ` <a href="${esc(h.url)}" target="_blank" rel="noopener">Pay / confirm</a>` : ''}</div>`).join('') || '<p class="muted">Nothing yet.</p>';
 }
 
 async function saveRules(rules) {
@@ -240,20 +261,12 @@ $('#dry-run').addEventListener('change', async (ev) => {
 $('#run-now').addEventListener('click', async () => {
   try {
     const r = await api('POST', '/api/autobook/run');
-    toast(r.length ? `${r.filter((x) => x.booked).length} booked, ${r.filter((x) => x.dryRun).length} dry-run, ${r.filter((x) => x.error).length} errors` : 'Nothing to book right now');
+    toast(r.length ? `${r.filter((x) => x.booked).length} reserved, ${r.filter((x) => x.dryRun).length} dry-run, ${r.filter((x) => x.error).length} errors` : 'Nothing to book right now');
     refreshStatus();
   } catch (e) { fail(e); }
 });
 
 // ---------- Advanced ----------
-$('#probe').addEventListener('click', async () => {
-  $('#probe-out').innerHTML = '<p class="muted">Probing…</p>';
-  try {
-    const r = await api('GET', `/api/probe?${qs()}`);
-    $('#probe-out').innerHTML = r.map((x) => `<div class="item"><code>${esc(x.path)}</code><span>${esc(x.status)}${x.count !== undefined && x.count !== null ? ` · ${x.count} items` : ''}</span></div>${x.sample ? `<pre>${esc(x.sample)}</pre>` : ''}`).join('');
-  } catch (e) { fail(e); }
-});
-
 $('#raw-send').addEventListener('click', async () => {
   let body;
   try { body = $('#raw-body').value.trim() ? JSON.parse($('#raw-body').value) : undefined; } catch { return toast('Body is not valid JSON', true); }
@@ -261,15 +274,6 @@ $('#raw-send').addEventListener('click', async () => {
     const r = await api('POST', '/api/raw', { method: $('#raw-method').value, path: $('#raw-path').value || '/', body });
     $('#raw-out').textContent = JSON.stringify(r, null, 2);
   } catch (e) { $('#raw-out').textContent = `${e.message}\n${JSON.stringify(e.details, null, 2) ?? ''}`; }
-});
-
-$('#save-advanced').addEventListener('click', async () => {
-  const patch = {};
-  if ($('#endpoints').value.trim()) {
-    try { patch.endpoints = JSON.parse($('#endpoints').value); } catch { return toast('Endpoint overrides must be JSON', true); }
-  }
-  if ($('#customer-id').value.trim()) patch.customerId = $('#customer-id').value.trim();
-  try { await api('POST', '/api/settings', patch); toast('Saved'); refreshStatus(); } catch (e) { fail(e); }
 });
 
 // ---------- Tabs ----------

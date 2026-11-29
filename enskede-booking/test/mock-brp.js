@@ -1,102 +1,141 @@
-// A small fake of the BRP ver3 API, used by the tests (and handy for trying the UI:
-// `node test/mock-brp.js` then `BRP_HOST=http://127.0.0.1:4010 npm start`).
+// A fake of the BRP ver3 API, shaped like Enskede Rackethall's real responses.
+// Used by the tests; also handy for trying the UI without touching real bookings:
+//   node test/mock-brp.js
+//   BRP_HOST=http://127.0.0.1:4010 npm start      (log in as me@example.com / secret)
 
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 export function createMockBrp() {
-  const state = { classBookings: [], courtBookings: [], logins: 0, tokenSeq: 0, expiredTokens: new Set() };
+  const state = { orders: new Map(), courtBookings: [], classBookings: [], logins: 0, seq: 0, expired: new Set(), refreshCalls: [] };
   const users = { 'me@example.com': { password: 'secret', customerId: 4242 } };
   const tokens = new Map();
 
-  const day = (iso) => iso.slice(0, 10);
+  const services = [
+    { id: 723, name: ':Badminton kväll/helg 60 min', time: 60, price: { amount: 23000, currency: 'SEK' }, mainResourceRequirement: { id: 78, label: 'Lokal' } },
+    { id: 727, name: ':Tennis Kväll/Helg Hardcourt 60 min', time: 60, price: { amount: 38000, currency: 'SEK' }, mainResourceRequirement: { id: 78, label: 'Lokal' } },
+    { id: 9999, name: 'Presentkort', price: { amount: 50000, currency: 'SEK' } }, // not a court
+  ];
+  const courts = [{ id: 7, name: 'Bana 03' }, { id: 8, name: 'Bana 04' }, { id: 9, name: 'Bana 05' }];
 
   const json = (res, status, data) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(data));
+    res.end(data === undefined ? '' : JSON.stringify(data));
   };
+  const issue = (cid) => {
+    const t = `tok${++state.seq}`;
+    tokens.set(t, cid);
+    return { username: String(cid), access_token: t, refresh_token: `r-${t}`, expires_in: 3600, token_type: 'bearer' };
+  };
+  const taken = (service, resource, start) =>
+    [...state.orders.values()].some((o) => o.serviceItems.some((i) => i.service === service && i.resource === resource && i.start === start))
+    || state.courtBookings.some((b) => b.service === service && b.resource === resource && b.start === start);
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    let raw = '';
+    for await (const c of req) raw += c;
+    const body = raw ? JSON.parse(raw) : {};
+
+    if (req.method === 'POST' && url.pathname === '/brponline/oauth/access_token') {
+      state.refreshCalls.push(Object.fromEntries(url.searchParams));
+      const old = (url.searchParams.get('refresh_token') || '').replace(/^r-/, '');
+      if (url.searchParams.get('grant_type') !== 'refresh_token' || !tokens.has(old)) return json(res, 401, { error: 'invalid_grant' });
+      return json(res, 200, issue(tokens.get(old)));
+    }
+
     const p = url.pathname.replace(/^\/brponline\/api\/ver3/, '');
-    let body = '';
-    for await (const c of req) body += c;
-    body = body ? JSON.parse(body) : {};
+    const q = url.searchParams;
+    let m;
 
     if (req.method === 'POST' && p === '/auth/login') {
       const u = users[body.username];
-      if (!u || u.password !== body.password) return json(res, 401, { errorCode: 'INVALID_CREDENTIALS' });
+      if (!u || u.password !== body.password) return json(res, 401);
       state.logins++;
-      const t = `tok${++state.tokenSeq}`;
-      tokens.set(t, u.customerId);
-      return json(res, 200, { username: body.username, access_token: t, refresh_token: `r-${t}`, expires_in: 3600, token_type: 'Bearer' });
+      return json(res, 200, issue(u.customerId));
     }
-    if (req.method === 'GET' && p === '/auth/whoami') {
-      const t = (req.headers.authorization || '').replace('Bearer ', '');
-      if (!tokens.has(t) || state.expiredTokens.has(t)) return json(res, 401, {});
-      return json(res, 200, { id: tokens.get(t), firstName: 'Test' });
+    // Public endpoints
+    if (req.method === 'GET' && p === '/businessunits') return json(res, 200, [{ id: 1, name: 'Enskede Rackethall' }]);
+    if (req.method === 'GET' && p === '/products/services') return json(res, 200, services);
+    if (req.method === 'GET' && (m = p.match(/^\/products\/services\/(\d+)\/resources$/))) {
+      return json(res, 200, [{ resourceRequirement: { id: 78, label: 'Lokal' }, resources: courts }]);
     }
-    if (req.method === 'POST' && p === '/auth/refresh') {
-      const old = String(body.refresh_token || '').replace(/^r-/, '');
-      if (!tokens.has(old)) return json(res, 401, {});
-      const t = `tok${++state.tokenSeq}`;
-      tokens.set(t, tokens.get(old));
-      return json(res, 200, { access_token: t, refresh_token: `r-${t}`, expires_in: 3600 });
-    }
-
-    const t = (req.headers.authorization || '').replace('Bearer ', '');
-    if (!tokens.has(t) || state.expiredTokens.has(t)) return json(res, 401, { errorCode: 'UNAUTHORIZED' });
-    const cid = tokens.get(t);
-
-    let m;
-    if (req.method === 'GET' && p === '/businessunits') {
-      return json(res, 200, [{ id: 1, name: 'Enskede Rackethall' }, { id: 2, name: 'Other place' }]);
-    }
-    if (req.method === 'GET' && (m = p.match(/^\/businessunits\/(\d+)\/groupactivities$/))) {
-      const d = day(url.searchParams.get('period.start') || '');
-      const d2 = new Date(new Date(url.searchParams.get('period.start')).getTime() + 12 * 3600e3).toISOString().slice(0, 10);
-      return json(res, 200, [
-        { id: 900, name: 'Padel nybörjare', duration: { start: `${d2}T17:00:00.000Z`, end: `${d2}T18:00:00.000Z` },
-          slots: { total: 8, reservedTotal: 3, leftToBook: 5 }, locations: [{ name: 'Bana 1' }], instructors: [{ name: 'Anna' }], bookableEarliest: '2000-01-01T00:00:00Z' },
-        { id: 901, name: 'Squash drop-in', duration: { start: `${d2}T18:00:00.000Z`, end: `${d2}T19:00:00.000Z` },
-          slots: { total: 4, leftToBook: 0 } },
-      ].filter(() => d));
-    }
-    if (req.method === 'GET' && (m = p.match(/^\/businessunits\/(\d+)\/products\/services$/))) {
-      return json(res, 200, [{ id: 10, name: 'Badminton 60 min' }, { id: 11, name: 'Tennis 60 min' }]);
-    }
-    if (req.method === 'GET' && (m = p.match(/^\/businessunits\/(\d+)\/services\/(\d+)\/slots$/))) {
-      const service = Number(m[2]);
-      const start = new Date(url.searchParams.get('period.start'));
+    if (req.method === 'GET' && (m = p.match(/^\/products\/services\/(\d+)\/suggestions$/))) {
+      const service = Number(m[1]);
+      const dayStart = new Date(q.get('period.start'));
       const out = [];
-      for (const [h, court] of [[17, 1], [18, 1], [18, 2], [19, 3]]) {
-        // 17:00 UTC = 18:00 Stockholm (winter)
-        const s = new Date(start.getTime() + h * 3600e3);
-        const e = new Date(s.getTime() + 3600e3);
-        const id = `${service}-${court}-${s.toISOString()}`;
-        const taken = state.courtBookings.some((b) => b.slot === id) || (h === 18 && court === 1);
-        out.push({ id, resource: { id: court, name: `Bana ${court}` }, duration: { start: s.toISOString(), end: e.toISOString() }, available: !taken, price: { amount: 220 } });
+      for (const h of [16, 17, 18, 19]) { // hours after Stockholm midnight → 16:00…19:00 local
+        const s = new Date(dayStart.getTime() + h * 3600e3).toISOString();
+        const e = new Date(dayStart.getTime() + (h + 1) * 3600e3).toISOString();
+        const free = courts.filter((c) => !taken(service, c.id, s) && !(h === 18 && c.id === 7));
+        if (free.length) out.push({ availableSlots: free.length, duration: { start: s, end: e }, price: services.find((x) => x.id === service).price, selectableResources: free.map((c) => ({ ...c, type: 'OTHER' })) });
       }
       return json(res, 200, out);
     }
-    if ((m = p.match(/^\/customers\/(\d+)\/bookings\/(groupactivities|services)(?:\/(\w+))?$/))) {
+    if (req.method === 'GET' && (m = p.match(/^\/businessunits\/(\d+)\/groupactivities$/))) {
+      const d = new Date(new Date(q.get('period.start')).getTime() + 12 * 3600e3).toISOString().slice(0, 10);
+      return json(res, 200, [
+        { id: 900, name: 'Padel nybörjare', duration: { start: `${d}T17:00:00.000Z`, end: `${d}T18:00:00.000Z` }, slots: { total: 8, leftToBook: 5 }, locations: [{ name: 'Bana 1' }], instructors: [{ name: 'Anna' }] },
+        { id: 901, name: 'Squash drop-in', duration: { start: `${d}T18:00:00.000Z`, end: `${d}T19:00:00.000Z` }, slots: { total: 4, leftToBook: 0 } },
+      ]);
+    }
+
+    // Authenticated endpoints
+    const t = (req.headers.authorization || '').replace(/^Bearer /, '');
+    if (!tokens.has(t) || state.expired.has(t)) return json(res, 401, { errorCode: 'UNAUTHORIZED' });
+    const cid = tokens.get(t);
+
+    if (req.method === 'GET' && p === `/customers/${cid}`) return json(res, 200, { id: cid, firstName: 'Test', lastName: 'Person', customerType: { id: 3 } });
+    if (req.method === 'POST' && p === '/orders') {
+      if (body.customer !== cid || body.businessUnit !== 1) return json(res, 400, { errorCode: 'BAD_ORDER' });
+      const o = { id: 5000 + state.orders.size + 1, customerType: body.customerType, serviceItems: [], leftToPay: { amount: 0, currency: 'SEK' } };
+      state.orders.set(o.id, o);
+      return json(res, 201, o);
+    }
+    if ((m = p.match(/^\/orders\/(\d+)(\/items\/services)?$/))) {
+      const o = state.orders.get(Number(m[1]));
+      if (!o) return json(res, 404, { errorCode: 'ORDER_NOT_FOUND' });
+      if (req.method === 'POST' && m[2]) {
+        const svc = services.find((s) => s.id === body.serviceProduct);
+        if (!svc || !body.start || !body.resource || body.quantity !== 1) return json(res, 400, { errorCode: 'BAD_ITEM' });
+        if (taken(svc.id, body.resource, body.start)) return json(res, 409, { errorCode: 'RESOURCE_NOT_AVAILABLE' });
+        o.serviceItems.push({ service: svc.id, resource: body.resource, start: body.start });
+        o.leftToPay = { amount: o.leftToPay.amount + svc.price.amount, currency: 'SEK' };
+        return json(res, 201, o);
+      }
+      if (req.method === 'GET' && !m[2]) return json(res, 200, o);
+      if (req.method === 'DELETE' && !m[2]) { state.orders.delete(o.id); return json(res, 204); }
+    }
+    if (req.method === 'POST' && p === '/services/generatelink/payment') return json(res, 200, { url: `https://pay.example/${body.order}?return=${encodeURIComponent(body.returnUrl)}` });
+    if (req.method === 'POST' && p === '/services/generatelink/confirmorder') return json(res, 200, { url: `https://confirm.example/${body.order}` });
+
+    if ((m = p.match(/^\/customers\/(\d+)\/bookings\/(groupactivities|services)(?:\/(\d+))?$/))) {
       if (Number(m[1]) !== cid) return json(res, 403, { errorCode: 'FORBIDDEN' });
       const list = m[2] === 'services' ? state.courtBookings : state.classBookings;
       if (req.method === 'GET') return json(res, 200, list);
-      if (req.method === 'POST') {
-        const b = { id: list.length + 1, ...body, name: m[2] === 'services' ? 'Court booking' : 'Class booking', duration: { start: body.start || '2026-12-01T17:00:00Z' } };
+      if (req.method === 'POST' && m[2] === 'groupactivities') {
+        const b = { id: list.length + 1, type: 'ordinary', groupActivity: { id: body.groupActivity, name: 'Padel nybörjare' }, duration: { start: '2026-12-01T17:00:00Z', end: '2026-12-01T18:00:00Z' } };
         list.push(b);
         return json(res, 201, b);
       }
       if (req.method === 'DELETE') {
         const i = list.findIndex((b) => String(b.id) === m[3]);
-        if (i === -1) return json(res, 404, {});
+        if (i === -1) return json(res, 404);
         list.splice(i, 1);
-        return json(res, 200, {});
+        return json(res, 204);
       }
     }
     json(res, 404, { errorCode: 'NOT_FOUND', path: p });
   });
+
+  /** Simulate the customer paying an order: it becomes a court booking. */
+  state.pay = (orderId) => {
+    const o = state.orders.get(orderId);
+    for (const i of o.serviceItems) {
+      state.courtBookings.push({ id: state.courtBookings.length + 100, ...i, service: i.service, serviceProduct: { name: ':Badminton kväll/helg 60 min' }, resources: [courts.find((c) => c.id === i.resource)], duration: { start: i.start, end: new Date(new Date(i.start).getTime() + 3600e3).toISOString() } });
+    }
+    state.orders.delete(orderId);
+  };
 
   return { server, state };
 }

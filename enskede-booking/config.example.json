@@ -1,7 +1,7 @@
 {
-  "site": "https://www.enskederackethall.se",
-  "host": "",
-  "businessUnit": null,
+  "host": "enskederackethall.brpsystems.com",
+  "webBase": "https://enskederackethall.goactivebooking.com",
+  "businessUnit": 1,
   "dryRun": false,
   "autobookIntervalSec": 60,
   "autobook": [
@@ -10,11 +10,10 @@
       "type": "court",
       "weekday": 2,
       "time": "19:00",
-      "match": "badminton",
+      "match": "badminton kväll",
       "courts": ["Bana 3", "Bana 4"],
       "daysAhead": 14,
       "enabled": true
     }
-  ],
-  "endpoints": {}
+  ]
 }

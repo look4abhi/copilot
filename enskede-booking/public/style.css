@@ -40,3 +40,6 @@ pre { white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: 90vw; }
 .toast.bad { background: var(--bad); color: #fff; }
 @media (max-width: 600px) { .row { flex-direction: column; align-items: stretch; } }
+.pending { border: 2px solid var(--accent); border-radius: 10px; padding: 12px; margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pending .grow { min-width: 200px; }
+a.button { display: inline-block; text-decoration: none; background: var(--accent); color: var(--accent-text); padding: 7px 12px; border-radius: 7px; }

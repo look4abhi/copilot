@@ -23,8 +23,8 @@
         <label class="check"><input name="remember" type="checkbox"> Stay logged in for auto-booking (kept in memory only)</label>
         <details>
           <summary>Booking host</summary>
-          <label>BRP host <input name="host" placeholder="found automatically, e.g. xxxx.brpsystems.com"></label>
-          <button type="button" id="discover">Find host from website</button>
+          <label>BRP host <input name="host" placeholder="enskederackethall.brpsystems.com"></label>
+          <button type="button" id="discover">Look it up from enskederackethall.se</button>
           <pre id="discover-out" class="small"></pre>
         </details>
         <button type="submit" class="primary">Log in</button>
@@ -51,6 +51,7 @@
           <label class="check"><input id="only-free" type="checkbox" checked> Free only</label>
           <button id="load-slots">Show times</button>
         </div>
+        <div id="pending" class="pending hidden"></div>
         <div id="slots" class="grid"></div>
       </section>
 
@@ -65,8 +66,9 @@
       </section>
 
       <section id="tab-auto" class="tab card hidden">
-        <p class="muted">Rules are checked every minute while this app is running. When a matching time is free
-          (e.g. as soon as the booking window opens), it is booked for you.</p>
+        <p class="muted">Rules are checked every minute while this app is running. When a matching court is free
+          (e.g. as soon as the booking window opens), it is reserved for you. Enskede requires online payment for
+          courts, so each reservation gets a payment link below; pay it soon, or the reservation lapses.</p>
         <form id="rule-form" class="row wrap">
           <label>Name <input name="name" placeholder="Tuesday badminton" required></label>
           <label>Type <select name="type"><option value="court">Court</option><option value="class">Class</option></select></label>
@@ -88,11 +90,8 @@
       </section>
 
       <section id="tab-advanced" class="tab card hidden">
-        <p class="muted">BRP set-ups differ for court booking. Probe shows which endpoints this facility answers;
-          the console lets you call any API path (relative to <code>/brponline/api/ver3</code>).</p>
-        <button id="probe">Probe endpoints</button>
-        <div id="probe-out" class="list small"></div>
         <h3>API console</h3>
+        <p class="muted">Call any BRP API path, relative to <code>/brponline/api/ver3</code>, e.g. <code>/customers/{id}/bookings/services</code>.</p>
         <div class="row">
           <select id="raw-method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
           <input id="raw-path" placeholder="/businessunits" class="grow">
@@ -100,10 +99,6 @@
         </div>
         <textarea id="raw-body" placeholder='JSON body (optional)'></textarea>
         <pre id="raw-out" class="small"></pre>
-        <h3>Endpoint overrides</h3>
-        <textarea id="endpoints" placeholder='{"courtSlots": "GET /businessunits/{businessUnit}/..."}'></textarea>
-        <label>Customer id (if not detected) <input id="customer-id"></label>
-        <button id="save-advanced">Save</button>
       </section>
     </section>
 

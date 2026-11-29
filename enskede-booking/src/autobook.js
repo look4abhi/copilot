@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { localParts, stockholmDatePlus } from './time.js';
+import { sameCourt } from './brp.js';
 
 /**
  * Rule shape (config.json → "autobook"):
@@ -14,7 +15,8 @@ import { localParts, stockholmDatePlus } from './time.js';
  *   "time": "19:00",          // start time, Stockholm
  *   "match": "badminton",     // case-insensitive text in court/class/service name (optional)
  *   "service": 123,           // court service id (court rules; optional if "match" names a service)
- *   "courts": ["Bana 3", "Bana 4"], // preferred courts in order (optional)
+ *   "courts": ["Bana 3", "Bana 4"], // preferred courts in order (optional; "Bana 3" matches "Bana 03")
+ *   "onlyPreferred": false,   // true: never fall back to other courts
  *   "daysAhead": 14,          // how far ahead to look (default 14)
  *   "enabled": true
  * }
@@ -47,7 +49,7 @@ export function pickCandidate(rule, items, now = new Date()) {
   }
   if (rule.courts?.length) {
     const rank = (x) => {
-      const i = rule.courts.findIndex((c) => String(x.name).toLowerCase().includes(String(c).toLowerCase()));
+      const i = rule.courts.findIndex((c) => sameCourt(x.name, c));
       return i === -1 ? Infinity : i;
     };
     const preferred = list.filter((x) => rank(x) !== Infinity).sort((a, b) => rank(a) - rank(b));
@@ -58,7 +60,8 @@ export function pickCandidate(rule, items, now = new Date()) {
 }
 
 export class AutoBooker {
-  constructor({ getClient, getConfig, stateFile, log = console.log }) {
+  constructor({ getClient, getConfig, stateFile, log = console.log, onBooked }) {
+    this.onBooked = onBooked;
     this.getClient = getClient;
     this.getConfig = getConfig;
     this.stateFile = stateFile;
@@ -124,12 +127,20 @@ export class AutoBooker {
               results.push({ rule: label, date, dryRun: true, pick });
               continue;
             }
+            let order = null;
             if (rule.type === 'class') await client.bookClass(pick.id);
-            else await client.bookCourt(pick, bu);
-            this.done[key] = { bookedAt: new Date().toISOString(), name: pick.name, start: pick.start };
+            else order = await client.bookCourt(pick, bu);
+            const needsPayment = order?.status === 'payment-required';
+            this.done[key] = { bookedAt: new Date().toISOString(), name: pick.name, start: pick.start, ...(order ? { orderId: order.orderId, url: order.url, leftToPay: order.leftToPay } : {}) };
             this.saveState();
-            this.record({ rule: label, date, message: `Booked ${pick.name} at ${pick.start}` });
-            results.push({ rule: label, date, booked: true, pick });
+            const what = `${pick.name} ${localParts(new Date(pick.start)).time}`;
+            this.record({
+              rule: label, date,
+              message: needsPayment ? `Reserved ${what} – pay ${order.leftToPay} kr to confirm` : order ? `Reserved ${what} – open the link to confirm` : `Booked ${what}`,
+              url: order?.url ?? undefined,
+            });
+            this.onBooked?.({ rule: label, date, pick, order });
+            results.push({ rule: label, date, booked: true, pick, order });
           } catch (e) {
             this.record({ rule: label, date, message: `Error: ${e.message}` });
             results.push({ rule: label, date, error: e.message });
